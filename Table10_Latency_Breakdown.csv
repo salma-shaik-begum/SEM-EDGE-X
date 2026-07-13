@@ -1,0 +1,8 @@
+Latency Component,Average Latency (ms),Contribution (%)
+Semantic Encoding,0.18,8.3
+Bayesian Priority Estimation,0.06,2.8
+Adaptive Routing Decision,0.04,1.9
+Communication Transmission,0.42,19.4
+Edge Execution,0.55,25.5
+Cloud Execution,0.91,42.1
+Total Latency,2.16,100.0

@@ -1,0 +1,3 @@
+Scenario,Average SNR (dB),Semantic Accuracy (%),Latency (ms)
+Without IRS,12.5,91.8,1.85
+IRS-Assisted,17.8,97.2,1.41

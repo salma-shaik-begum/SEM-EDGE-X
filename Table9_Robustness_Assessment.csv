@@ -1,0 +1,6 @@
+Robustness Dimension,Evaluation Scenario,Observed Behaviour,Performance Indicator
+Dataset Generalization,KITTI and UAVDT,Stable semantic accuracy across datasets,Accuracy > 91%
+Low SNR Operation,10-19 dB wireless condition,Graceful accuracy degradation,Accuracy decreases smoothly
+High Network Density,10-150 node density,Controlled latency increase,Latency remains bounded
+Adaptive Routing Stability,Dynamic Edge-Cloud allocation,Reduced routing fluctuations,Adaptive allocation maintained
+Decision Reliability,Bayesian + HITL correction,Improved uncertain-case handling,Confidence-based decisions

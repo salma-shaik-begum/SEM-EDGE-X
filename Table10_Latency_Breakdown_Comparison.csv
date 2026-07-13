@@ -1,0 +1,6 @@
+Framework,Transmission Latency L_tx (ms),Processing Latency L_Proc (ms),Routing Latency L_route (ms),Total Latency L_total (ms)
+EDGE_ONLY,0.35,1.85,0.65,2.85
+CLOUD_ONLY,2.85,1.25,0.85,4.949999999999999
+MEC,1.42,1.1,0.58,3.1
+DeepSC,0.92,0.95,0.42,2.29
+SEM-EDGE-X,0.48,0.72,0.21,1.41

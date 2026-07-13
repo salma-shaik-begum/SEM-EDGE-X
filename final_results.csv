@@ -1,0 +1,3 @@
+Encoder,Dataset,Input Size,Semantic Accuracy (%),Latency (ms),95% CI,Runs,p-value
+ResNet18+PCA+ColdStart,KITTI,"(224, 224)",55.28,10148.45,"[55.26, 55.3]",5,0.7119
+ResNet18+PCA+ColdStart,UAVDT,"(224, 224)",49.44,10476.49,"[49.4, 49.48]",5,0.2042

@@ -1,0 +1,4 @@
+Feedback,Count,Effect
+APPROVE,2,+0.1
+REJECT,3,-0.3
+CORRECT,0,-0.2
