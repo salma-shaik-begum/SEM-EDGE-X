@@ -1,0 +1,228 @@
+
+"""
+=========================================================
+SEM-EDGE-X Version 3.1
+Cold Start Manager
+=========================================================
+Coordinates
+
+Semantic Memory Bank
+Adaptive Semantic Retrieval
+Adaptive Semantic Fusion
+
+=========================================================
+"""
+
+import time
+import pandas as pd
+from pathlib import Path
+
+from semantic_memory_bank import SemanticMemoryBank
+from semantic_memory_retrieval import SemanticMemoryRetrieval
+from semantic_memory_fusion import AdaptiveSemanticFusion
+
+
+class ColdStartManager:
+
+    def __init__(self):
+
+        self.memory=SemanticMemoryBank()
+        self.memory.load_memory()
+
+        self.fusion=AdaptiveSemanticFusion()
+
+        # Adaptive Cold-Start Threshold
+        self.fusion_threshold = 0.60
+
+        self.project=Path("/content/drive/MyDrive/SEM-EDGE-X")
+
+        self.log_path=(
+            self.project/
+            "outputs"/
+            "results"/
+            "cold_start_statistics.csv"
+        )
+
+    # ---------------------------------------------------------
+
+    def process(
+            self,
+            image_id,
+            dataset,
+            edge_node,
+            semantic_vector,
+            semantic_score):
+
+        start=time.time()
+
+        cold_start=False
+
+        alpha=1.0
+
+        avg_similarity=0.0
+
+        retrieved=0
+
+        # ---------------------------------------------
+
+        fusion_applied=False
+        reason=""
+
+        # -------------------------------------------------
+        # Cold-start memory not ready
+        # -------------------------------------------------
+
+        if self.memory.total_embeddings()<2:
+
+            fused_vector=semantic_vector
+
+            cold_start=True
+
+            reason="Memory not initialized"
+
+        # -------------------------------------------------
+        # High confidence -> Skip Fusion
+        # -------------------------------------------------
+
+        elif semantic_score>=self.fusion_threshold:
+
+            fused_vector=semantic_vector
+
+            alpha=1.0
+
+            avg_similarity=0.0
+
+            retrieved=0
+
+            fusion_applied=False
+
+            reason="Fusion skipped (high confidence)"
+
+        # -------------------------------------------------
+        # Low confidence -> Retrieve + Fuse
+        # -------------------------------------------------
+
+        else:
+
+            retrieval=SemanticMemoryRetrieval(
+                self.memory.get_dataframe()
+            )
+
+            topk=retrieval.retrieve(
+                semantic_vector,
+                k=2
+            )
+
+            retrieved=len(topk)
+
+            memory_vector,weights,similarities=\
+                self.fusion.weighted_memory_vector(topk)
+
+            alpha,avg_similarity=\
+                self.fusion.dynamic_alpha(similarities)
+
+            fused_vector=self.fusion.fuse(
+
+                semantic_vector,
+
+                memory_vector,
+
+                alpha
+
+            )
+
+            self.fusion.save_report(
+
+                topk,
+
+                weights,
+
+                similarities,
+
+                alpha
+
+            )
+
+            
+        # ================= SAFE FUSION GUARD =================
+        candidate_fused_vector = fused_vector
+
+        # simulate score impact (reuse semantic_score structure)
+        try:
+            test_score = semantic_score(candidate_fused_vector)
+        except:
+            # fallback: do not risk corruption
+            test_score = semantic_score(semantic_vector)
+
+        if test_score < semantic_score:
+            fused_vector = semantic_vector
+            fusion_applied = False
+            reason = "Fusion rejected (score degradation prevented)"
+        else:
+            fused_vector = candidate_fused_vector
+
+        fusion_applied=True
+
+            reason="Adaptive semantic fusion"
+
+        # ---------------------------------------------
+
+        self.memory.add_embedding(
+
+            image_id=image_id,
+
+            dataset=dataset,
+
+            edge_node=edge_node,
+
+            semantic_vector=fused_vector,
+
+            semantic_score=semantic_score
+
+        )
+
+        self.memory.save_memory()
+
+        elapsed=time.time()-start
+
+        log=pd.DataFrame({
+
+            "image_id":[image_id],
+
+            "dataset":[dataset],
+
+            "semantic_score":[semantic_score],
+
+            "fusion_threshold":[self.fusion_threshold],
+
+            "fusion_applied":[fusion_applied],
+
+            "reason":[reason],
+
+            "cold_start":[cold_start],
+
+            "retrieved_memories":[retrieved],
+
+            "average_similarity":[avg_similarity],
+
+            "dynamic_alpha":[alpha],
+
+            "processing_time_sec":[elapsed]
+
+        })
+
+        if self.log_path.exists():
+
+            previous=pd.read_csv(self.log_path)
+
+            log=pd.concat(
+                [previous,log],
+                ignore_index=True
+            )
+
+        log.to_csv(
+            self.log_path,
+            index=False
+        )
+
+        return fused_vector

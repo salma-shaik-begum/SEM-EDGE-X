@@ -1,0 +1,280 @@
+
+"""
+=========================================================
+SEM-EDGE-X Version 4.0
+Semantic Encoder
+=========================================================
+Pipeline
+
+Feature CSV
+      ↓
+Normalization
+      ↓
+6-D Semantic Vector
+      ↓
+Cold Start Manager
+      ↓
+Enhanced Semantic Vector
+      ↓
+Semantic Score
+      ↓
+Priority
+=========================================================
+"""
+
+import numpy as np
+import pandas as pd
+from pathlib import Path
+
+from cold_start_manager import ColdStartManager
+
+
+class SemanticEncoder:
+
+    def __init__(self):
+
+        self.project=Path("/content/drive/MyDrive/SEM-EDGE-X")
+
+        self.output=self.project/"outputs"
+
+        self.manager = ColdStartManager()
+
+        self.manager=ColdStartManager()
+
+    # --------------------------------------------------
+
+    def normalize(self,column):
+
+        minimum=column.min()
+        maximum=column.max()
+
+        if maximum==minimum:
+
+            return np.zeros(len(column))
+
+        return (column-minimum)/(maximum-minimum)
+
+    # --------------------------------------------------
+
+    def semantic_score(self,vector):
+
+        weights=np.array([
+
+            0.15,
+            0.15,
+            0.25,
+            0.20,
+            0.15,
+            0.10
+
+        ])
+
+        return float(np.dot(vector,weights))
+
+    # --------------------------------------------------
+
+    def priority(self,score):
+
+        if score>=0.70:
+
+            return "HIGH"
+
+        elif score>=0.40:
+
+            return "MEDIUM"
+
+        return "LOW"
+
+    # --------------------------------------------------
+
+    def process(self,filename,dataset):
+
+        path=self.output/filename
+
+        df=pd.read_csv(path)
+
+        print("="*60)
+        print("Processing :",filename)
+        print("="*60)
+
+        df["mean_n"]=self.normalize(df["mean"])
+        df["std_n"]=self.normalize(df["std"])
+        df["gradient_n"]=self.normalize(df["gradient"])
+        df["edge_n"]=self.normalize(df["edge_pixels"])
+        
+        # ================================
+        # SEM-EDGE-X ADAPTIVE COLD START
+        # ================================
+        semantic_vec, report = self.manager.process(
+            image_id=filename,
+            dataset=dataset,
+            edge_node="EDGE_ENCODER",
+            semantic_vector=semantic_vec,
+            semantic_score=score
+        )
+
+
+        df["laplacian_n"]=self.normalize(df["laplacian"])
+        df["entropy_n"]=self.normalize(df["entropy"])
+
+        initial_scores=[]
+        enhanced_scores=[]
+        improvements=[]
+
+        semantic_scores=[]
+        priorities=[]
+
+        vectors=[]
+
+        for _,row in df.iterrows():
+
+            vector=[
+
+                row["mean_n"],
+                row["std_n"],
+                row["gradient_n"],
+                row["edge_n"],
+                row["laplacian_n"],
+                row["entropy_n"]
+
+            ]
+
+            # -----------------------------------------
+            # Initial Semantic Score
+            # -----------------------------------------
+
+            initial_score=self.semantic_score(vector)
+
+            # -----------------------------------------
+            # Cold-Start Enhancement
+            # -----------------------------------------
+
+            fused=self.manager.process(
+
+                image_id=row["image"],
+
+                dataset=dataset,
+
+                edge_node="EDGE_AUTO",
+
+                semantic_vector=vector,
+
+                semantic_score=initial_score
+
+            )
+
+            # -----------------------------------------
+            # Enhanced Semantic Score
+            # -----------------------------------------
+
+            enhanced_score=self.semantic_score(fused)
+
+            if initial_score>0:
+
+                improvement=((enhanced_score-initial_score)
+                             /initial_score)*100
+
+            else:
+
+                improvement=0
+
+            initial_scores.append(initial_score)
+
+            enhanced_scores.append(enhanced_score)
+
+            improvements.append(improvement)
+
+            semantic_scores.append(enhanced_score)
+
+            priorities.append(
+
+                self.priority(enhanced_score)
+
+            )
+
+            vectors.append(fused)
+
+        vectors=np.array(vectors)
+
+        encoded=pd.DataFrame({
+
+            "image":df["image"],
+
+            "initial_semantic_score":initial_scores,
+
+            "enhanced_semantic_score":enhanced_scores,
+
+            "improvement_percent":improvements,
+
+            "priority":priorities,
+
+            "mean_n":vectors[:,0],
+
+            "std_n":vectors[:,1],
+
+            "gradient_n":vectors[:,2],
+
+            "edge_n":vectors[:,3],
+
+            "laplacian_n":vectors[:,4],
+
+            "entropy_n":vectors[:,5]
+
+        })
+
+        output_name=filename.replace(
+
+            "_features",
+
+            "_encoded"
+
+        )
+
+        save=self.output/output_name
+
+        encoded.to_csv(
+
+            save,
+
+            index=False
+
+        )
+
+        print()
+
+        print("Saved :",save)
+
+        print()
+
+        print(encoded.head())
+
+        print()
+
+        print(encoded["priority"].value_counts())
+
+    # --------------------------------------------------
+
+    def run(self):
+
+        self.process(
+
+            "kitti_semantic_features.csv",
+
+            "KITTI"
+
+        )
+
+        print()
+
+        self.process(
+
+            "uavdt_semantic_features.csv",
+
+            "UAVDT"
+
+        )
+
+
+if __name__=="__main__":
+
+    SemanticEncoder().run()
