@@ -1,0 +1,4 @@
+node,centralized_load,multi_agent_load,capacity,dataset,centralized_edgeA_overload,multi_agent_edgeA_overload,centralized_fairness_index,multi_agent_fairness_index
+EDGE_A,12,11,15,UAVDT,0,0,0.9803921568627451,0.984009840098401
+EDGE_B,12,15,25,UAVDT,0,0,0.9803921568627451,0.984009840098401
+EDGE_C,16,14,40,UAVDT,0,0,0.9803921568627451,0.984009840098401
